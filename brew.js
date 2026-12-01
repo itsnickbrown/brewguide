@@ -335,7 +335,8 @@ function aidenRecipe(s) {
   const rows = sections.flatMap(x => x.rows);
   const name = shortName(s, fam);
   return { fam, why, why2: famWhy(fam, "aiden").concat(why2), rows, sections, grind: g, name,
-    taste: tasteChecks(fam), fixes: AIDEN_FIXES, tweaks, method: "aiden" };
+    taste: tasteChecks(fam), fixes: AIDEN_FIXES, tweaks, method: "aiden",
+    tl: { bloomT, bloomS: a.bS, gap: a.gap, pulses: batch ? [batchT] : singleT } };
 }
 function famWhy(fam, m) {
   const t = {
@@ -756,9 +757,77 @@ if (typeof document !== "undefined") (function () {
   }
 
   function table(rows) { return `<table class="rt">${rows.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join("")}</table>`; }
-  function gearCard(ids, title) {
-    return `<div class="gear"><h3>${esc(title)}</h3><div class="gear-grid">${ids.filter(i => GEAR[i]).map(i => `<a class="g" href="${esc(gearLink(i))}" target="_blank" rel="sponsored nofollow noopener" data-gear="${i}"><b>${esc(GEAR[i].name)}</b><span>${esc(GEAR[i].why)}</span><em>Check price &rsaquo;</em></a>`).join("")}</div></div>`;
+
+  const GI = {
+    grinder: '<rect x="7" y="9" width="10" height="11" rx="2"/><path d="M8 9l1-5h6l1 5M10 14h4"/>',
+    hand: '<path d="M8 8h8v12H8zM12 8V4h6"/><circle cx="18" cy="4" r="1.2"/>',
+    brewer: '<path d="M6 4h12v11a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zM18 7h2v5h-2M9 8h6"/>',
+    espresso: '<rect x="4" y="4" width="16" height="7" rx="1.5"/><path d="M8 11v3h8v-3M9 17h6v3H9zM7 20h10"/>',
+    scale: '<rect x="3" y="11" width="18" height="8" rx="2"/><path d="M6 11V9h12v2M9 15h6"/>',
+    kettle: '<path d="M6 10h10v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM16 12l5-5M9 10V7h4v3"/>',
+    dripper: '<path d="M4 6h16l-6 8h-4zM8 19h8M10 14v5M14 14v5"/>',
+    press: '<rect x="7" y="8" width="10" height="12" rx="1.5"/><path d="M12 3v9M9 12h6M17 11h2v5h-2"/>',
+    tool: '<path d="M12 3v12M9 6v9M15 6v9M8 15h8v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/>',
+    pitcher: '<path d="M7 6h9l-1 14H8zM16 8h2l-2 5M6 6l-2-2"/>'
+  };
+  function gearIcon(id) {
+    const k = id === "fellow-aiden" ? "brewer" : /bambino|barista-express|barista-pro/.test(id) ? "espresso" : id === "scale" ? "scale" : id === "stagg-ekg" ? "kettle"
+      : /v60|kalita|switch|clever|chemex|pulsar/.test(id) ? "dripper" : /french-press|aeropress/.test(id) ? "press" : id === "wdt" ? "tool" : id === "milk-pitcher" ? "pitcher"
+      : /comandante|c2|kingrinder|1zpresso|k6/.test(id) ? "hand" : "grinder";
+    return `<svg class="g-ic" viewBox="0 0 24 24" aria-hidden="true">${GI[k]}</svg>`;
   }
+  function gearCard(ids, title) {
+    return `<div class="gear"><h3>${esc(title)}</h3><div class="gear-grid">${ids.filter(i => GEAR[i]).map(i => `<a class="g" href="${esc(gearLink(i))}" target="_blank" rel="sponsored nofollow noopener" data-gear="${i}">${gearIcon(i)}<b>${esc(GEAR[i].name)}</b><span>${esc(GEAR[i].why)}</span><em>Check price &rsaquo;</em></a>`).join("")}</div></div>`;
+  }
+
+
+  // Brew timeline: the recipe drawn as blocks over time, with a playhead.
+  function tlSegs(R) {
+    if (R.tl) {
+      const t = R.tl, segs = [{ l: "Bloom", s: `${t.bloomT}°F`, d: t.bloomS, k: "bloom", temp: t.bloomT }];
+      t.pulses.forEach((x, i) => segs.push({ l: t.pulses.length > 1 ? `Pulse ${i + 1}` : "Pulse", s: `${x}°F`, d: t.gap, k: "pulse", temp: x }));
+      return { segs, end: null };
+    }
+    if (R.method === "espresso") {
+      const pre = s.roast === "light" || s.roast === "ultralight" ? 6 : 0, segs = [];
+      if (pre) segs.push({ l: "Pre-infuse", s: "", d: pre, k: "bloom" });
+      segs.push({ l: "Shot", s: `${R.out} g out`, d: R.time - pre, k: "pulse" });
+      return { segs, end: "Stop" };
+    }
+    if (!R.steps) return null;
+    const at = R.steps.map(x => toSec(x[0])), segs = [];
+    for (let i = 0; i < R.steps.length - 1; i++) {
+      const txt = R.steps[i][1], d = at[i + 1] - at[i];
+      let l = "Wait", sub = "", k = "wait", m;
+      if ((m = txt.match(/pour all (\d+) g/i))) { l = d < 30 ? "Fill" : "Steep"; sub = `all ${m[1]} g`; k = "steep"; }
+      else if ((m = txt.match(/Pour (to )?(\d+) g/))) { const bloom = i === 0; l = bloom ? "Bloom" : "Pour"; sub = (m[1] ? "to " : "") + m[2] + " g"; k = bloom ? "bloom" : "pulse"; }
+      else if (/plunger in/i.test(txt)) { l = "Steep"; k = "steep"; }
+      else if (/^Stir/.test(txt)) { l = "Stir"; sub = d > 90 ? "then settle" : ""; k = "steep"; }
+      else if (/swirl/i.test(txt)) { l = "Swirl"; k = "steep"; }
+      else if (/Open the valve|set it on your mug/i.test(txt)) { l = "Drain"; k = "wait"; }
+      else if (/Press slowly/i.test(txt)) { l = "Press"; k = "pulse"; }
+      if (d > 0) segs.push({ l, s: sub, d, k });
+    }
+    const last = R.steps[R.steps.length - 1][1];
+    return { segs, end: /Lift/.test(last) ? "Lift" : /Plunge/.test(last) ? "Plunge and pour" : "Done" };
+  }
+  function tempColor(t) { const k = Math.max(0, Math.min(1, (t - 190) / 20)); return `hsl(${Math.round(38 - k * 26)} ${Math.round(62 + k * 10)}% ${Math.round(56 - k * 14)}%)`; }
+  function timelineHTML(R) {
+    const T = tlSegs(R); if (!T || !T.segs.length) return "";
+    const total = T.segs.reduce((a, x) => a + x.d, 0); let acc = 0;
+    const blocks = T.segs.map(x => { const w = x.d / total * 100, st = x.temp ? ` style="flex-basis:${w}%;background:${tempColor(x.temp)}"` : ` style="flex-basis:${w}%"`; acc += x.d;
+      return `<div class="bt-b bt-${x.k}${w < 9 ? " tiny" : ""}"${st} title="${esc(x.l + (x.s ? ", " + x.s : ""))}"><b>${esc(x.l)}</b>${x.s ? `<span>${esc(x.s)}</span>` : ""}</div>`; }).join("");
+    const mm = v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, "0")}`;
+    return `<div class="bt" id="bt" data-total="${total}"><div class="bt-top"><b>The brew at a glance</b><button type="button" class="bt-play" id="btPlay">&#9654; Play</button></div>
+      <div class="bt-track">${blocks}<i class="bt-head" id="btHead"></i></div>
+      <div class="bt-axis"><span>0:00</span><span>${T.end ? esc(T.end) + " " : ""}${mm(total)}</span></div>
+      ${R.tl ? `<p class="bt-note">Darker means hotter. Pulses ${R.tl.gap}s apart.</p>` : ""}</div>`;
+  }
+  let btRaf = 0, btSeen = false;
+  function btSet(frac) { const h = $("btHead"); if (h) { h.style.left = Math.max(0, Math.min(100, frac * 100)) + "%"; h.classList.toggle("on", frac > 0 && frac < 1); } }
+  function btPlay() { cancelAnimationFrame(btRaf); const t0 = performance.now(), D = 3200;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { btSet(0); return; }
+    (function f(t) { const k = Math.min(1, (t - t0) / D); btSet(k); if (k < 1) btRaf = requestAnimationFrame(f); else setTimeout(() => btSet(0), 600); })(t0); }
 
   function render() {
     stopTimer();
@@ -769,6 +838,7 @@ if (typeof document !== "undefined") (function () {
     let html = `<div class="res-head"><div><div class="eyebrow">${MODE === "aiden" ? `Profile name: ${esc(R.name)}` : R.dripper ? esc(R.dripper) : "Espresso"}</div><h2>${esc(title)}</h2>
       <p class="fam">Building toward <b>${esc(FAMILIES[R.fam].name.toLowerCase())}</b>. ${esc(R.why)}</p></div>
       <button class="btn" type="button" id="share">Copy link</button></div>`;
+    html += timelineHTML(R);
     html += R.sections ? R.sections.map(x => `<h3 class="rt-h">${esc(x.title)}</h3>` + table(x.rows)).join("") : table(R.rows);
     if (R.grind) {
       const gr = R.grind;
@@ -795,6 +865,7 @@ if (typeof document !== "undefined") (function () {
     html += `<h3>If it's off, change one thing</h3><table class="fix"><tr><th>Tastes</th><th>Likely cause</th><th>Next brew</th></tr>${R.fixes.map(f => `<tr><td>${esc(f[0])}</td><td>${esc(f[1])}</td><td>${esc(f[2])}</td></tr>`).join("")}</table>`;
     html += `<p class="fine">Grind numbers are starting points from each maker's guide. Burrs and calibration vary between units, so taste and adjust.</p>`;
     $("result").innerHTML = html;
+    if (!btSeen && $("bt") && "IntersectionObserver" in window) { const io = new IntersectionObserver(en => { if (en[0].isIntersecting) { btSeen = true; io.disconnect(); btPlay(); } }, { threshold: .6 }); io.observe($("bt")); }
 
     // gear suggestions that fit the situation
     let gear = [];
@@ -825,6 +896,7 @@ if (typeof document !== "undefined") (function () {
     let cur = -1; lis.forEach((li, i) => { if (+li.dataset.at <= sec) cur = i; });
     lis.forEach((li, i) => { li.classList.toggle("now", i === cur); li.classList.toggle("done", i < cur); });
     const next = lis[cur + 1];
+    if ($("bt")) btSet(sec / +$("bt").dataset.total);
     if ($("tNext")) $("tNext").textContent = next ? `Next step in ${+next.dataset.at - sec} seconds.` : "Last step. Enjoy the cup.";
   }
   function count(path) { try { window.goatcounter && window.goatcounter.count({ path, event: true }); } catch (_) {} }
@@ -837,6 +909,7 @@ if (typeof document !== "undefined") (function () {
     fillSelects(); render();
   });
   document.addEventListener("click", e => {
+    if (e.target.closest("#btPlay")) { btPlay(); return; }
     const r = e.target.closest("[data-roast]"); if (r) { s.roast = r.dataset.roast; s.tw = ""; fillSelects(); render(); return; }
     const tw = e.target.closest("[data-tw]"); if (tw) { s.tw = s.tw ? s.tw + "," + tw.dataset.tw : tw.dataset.tw; render(); count("dial-" + tw.dataset.tw); const d = document.getElementById("dial"); d && d.scrollIntoView({ block: "nearest" }); return; }
     if (e.target.closest("[data-tw-undo]")) { s.tw = s.tw.split(",").slice(0, -1).join(","); render(); return; }
