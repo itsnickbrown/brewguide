@@ -812,23 +812,44 @@ if (typeof document !== "undefined") (function () {
     return { segs, end: /Lift/.test(last) ? "Lift" : /Plunge/.test(last) ? "Plunge and pour" : "Done" };
   }
   function tempColor(t) { const k = Math.max(0, Math.min(1, (t - 190) / 20)); return `hsl(${Math.round(38 - k * 26)} ${Math.round(62 + k * 10)}% ${Math.round(56 - k * 14)}%)`; }
+  function sceneKind() { return MODE === "aiden" ? "aiden" : MODE === "espresso" ? "espresso" : MODE === "pour" ? "pour" : s.brewer === "aeropress" ? "aeropress" : s.brewer === "frenchpress" ? "frenchpress" : "pour"; }
+  let BA = null;
   function timelineHTML(R) {
-    const T = tlSegs(R); if (!T || !T.segs.length) return "";
-    const total = T.segs.reduce((a, x) => a + x.d, 0); let acc = 0;
-    const blocks = T.segs.map(x => { const w = x.d / total * 100, st = x.temp ? ` style="flex-basis:${w}%;background:${tempColor(x.temp)}"` : ` style="flex-basis:${w}%"`; acc += x.d;
-      return `<div class="bt-b bt-${x.k}${w < 9 ? " tiny" : ""}"${st} title="${esc(x.l + (x.s ? ", " + x.s : ""))}"><b>${esc(x.l)}</b>${x.s ? `<span>${esc(x.s)}</span>` : ""}</div>`; }).join("");
+    const T = tlSegs(R); if (!T || !T.segs.length || !window.BrewScene) { BA = null; return ""; }
+    const total = T.segs.reduce((a, x) => a + x.d, 0);
+    BA = { segs: T.segs, total, kind: sceneKind(), brewer: MODE === "press" ? s.brewer : "" };
     const mm = v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, "0")}`;
-    return `<div class="bt" id="bt" data-total="${total}"><div class="bt-top"><b>The brew at a glance</b><button type="button" class="bt-play" id="btPlay">&#9654; Play</button></div>
-      <div class="bt-track">${blocks}<i class="bt-head" id="btHead"></i></div>
-      <div class="bt-axis"><span>0:00</span><span>${T.end ? esc(T.end) + " " : ""}${mm(total)}</span></div>
-      ${R.tl ? `<p class="bt-note">Darker means hotter. Pulses ${R.tl.gap}s apart.</p>` : ""}</div>`;
+    return `<div class="ba" id="bt" data-total="${total}"><div class="ba-scene" id="baScene">${BrewScene.svg(BA.kind)}</div>
+      <div><div class="ba-top"><b>Brew along</b><button type="button" class="bt-play" id="btPlay">&#9654; Play</button></div>
+      <div class="ba-now" id="baNow">Ready<span>Tap Play for a quick preview, or start the timer and it follows along.</span></div></div>
+      <div><div class="ba-bar">${T.segs.map(x => `<i class="${x.k}" style="flex-basis:calc(${x.d / total * 100}% - 2px)" title="${esc(x.l)}"></i>`).join("")}<div class="ba-fill" id="baFill"></div></div>
+      <div class="ba-axis"><span>0:00</span><span>${T.end ? esc(T.end) + " " : ""}${mm(total)}</span></div></div></div>`;
+  }
+  function baState(frac) {
+    const { segs, total, kind } = BA, t = frac * total; let acc = 0, i = 0;
+    for (; i < segs.length - 1 && t >= acc + segs[i].d; i++) acc += segs[i].d;
+    const g = segs[i], lp = Math.max(0, Math.min(1, (t - acc) / g.d)), st = { cup: frac };
+    if (frac <= 0) return { st: { cup: 0, water: 0 }, g: null };
+    if (frac >= 1) return { st: { cup: 1, water: 0, plunge: 1 }, g: null };
+    const poury = g.k === "bloom" || g.k === "pulse";
+    if (kind === "pour" || kind === "aiden") {
+      if (MODE === "press") { st.pour = t < 8; st.water = Math.min(1, t / 8); st.drip = g.l === "Drain"; if (g.l === "Drain") st.water = 1 - lp; st.cup = g.l === "Drain" ? lp : 0; }
+      else { st.pour = poury && lp < .6; st.bloom = g.k === "bloom"; st.drip = t > 4; st.water = g.k === "bloom" ? .25 : poury ? (lp < .6 ? .3 + lp : Math.max(.2, .9 - (lp - .6) * 1.6)) : .15; }
+    } else if (kind === "frenchpress") { st.pour = t < 8; st.cup = Math.min(1, t / 8); st.plunge = frac > .96 ? (frac - .96) / .04 : 0; }
+    else if (kind === "aeropress") { const press = g.l === "Press"; st.pour = i === 0; st.water = press ? 1 - lp : i === 0 ? lp : 1; st.plunge = press ? lp : 0; st.cup = press ? lp : 0; st.drip = press; }
+    else if (kind === "espresso") { st.drip = g.l === "Pre-infuse"; st.pour = g.l === "Shot"; st.cup = g.l === "Shot" ? lp : 0; }
+    return { st, g };
   }
   let btRaf = 0, btSeen = false;
-  function btSet(frac) { const h = $("btHead"); if (h) { h.style.left = Math.max(0, Math.min(100, frac * 100)) + "%"; h.classList.toggle("on", frac > 0 && frac < 1); } }
-  function btPlay() { cancelAnimationFrame(btRaf); const t0 = performance.now(), D = 3200;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { btSet(0); return; }
-    (function f(t) { const k = Math.min(1, (t - t0) / D); btSet(k); if (k < 1) btRaf = requestAnimationFrame(f); else setTimeout(() => btSet(0), 600); })(t0); }
-
+  function btSet(frac) {
+    if (!BA || !$("bt")) return; frac = Math.max(0, Math.min(1, frac));
+    const { st, g } = baState(frac); BrewScene.set($("baScene"), st);
+    const f = $("baFill"); if (f) f.style.transform = `scaleX(${1 - frac})`;
+    const n = $("baNow"); if (n) n.innerHTML = frac <= 0 ? `Ready<span>Tap Play for a quick preview, or start the timer and it follows along.</span>` : frac >= 1 ? `Done<span>Enjoy the cup. Then tell the dial-in box how it tasted.</span>` : `${esc(g.l)}${g.s ? ` <span>${esc(g.s)}</span>` : ""}`;
+  }
+  function btPlay() { cancelAnimationFrame(btRaf); stopTimer(); const t0 = performance.now(), D = Math.min(10000, Math.max(6000, BA ? BA.total * 40 : 8000));
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { btSet(1); return; }
+    (function f(t) { const k = Math.min(1, (t - t0) / D); btSet(k); if (k < 1) btRaf = requestAnimationFrame(f); })(t0); }
   function render() {
     stopTimer();
     const R = MODE === "aiden" ? aidenRecipe(s) : MODE === "pour" ? pourRecipe(s) : MODE === "press" ? pressRecipe(s) : espRecipe(s);
@@ -896,7 +917,7 @@ if (typeof document !== "undefined") (function () {
     let cur = -1; lis.forEach((li, i) => { if (+li.dataset.at <= sec) cur = i; });
     lis.forEach((li, i) => { li.classList.toggle("now", i === cur); li.classList.toggle("done", i < cur); });
     const next = lis[cur + 1];
-    if ($("bt")) btSet(sec / +$("bt").dataset.total);
+    if ($("bt")) { cancelAnimationFrame(btRaf); btSet(sec / +$("bt").dataset.total); }
     if ($("tNext")) $("tNext").textContent = next ? `Next step in ${+next.dataset.at - sec} seconds.` : "Last step. Enjoy the cup.";
   }
   function count(path) { try { window.goatcounter && window.goatcounter.count({ path, event: true }); } catch (_) {} }
@@ -941,4 +962,24 @@ if (typeof document !== "undefined") (function () {
 
   window.addEventListener("hashchange", () => { const want = new URLSearchParams(location.hash.slice(1)); const cur = new URLSearchParams(); Object.keys(DEF).forEach(k => { const v = k === "notes" ? s.notes.join(",") : s[k]; if (v && v !== DEF[k]) cur.set(k, v); }); if (want.toString() === cur.toString()) return; readHash(); if (!ORIGINS[s.origin]) s.origin = DEF.origin; if (!GRINDERS[s.grinder]) s.grinder = DEF.grinder; fillSelects(); render(); });
   fillSelects(); render();
+
+  // Header scene, scroll fades and bean scatter.
+  (function () {
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!calm) document.documentElement.classList.add("motion");
+    const hs = $("phScene");
+    if (hs && window.BrewScene) { const k = sceneKind(); hs.innerHTML = BrewScene.svg(k); BrewScene.loop(hs, k); }
+    if (!calm && "IntersectionObserver" in window) {
+      const io = new IntersectionObserver(en => en.forEach(x => { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }), { rootMargin: "0px 0px -6% 0px" });
+      document.querySelectorAll(".tool, .faq details, .pages a, .fb").forEach(el => { el.classList.add("fade"); io.observe(el); });
+    }
+    document.addEventListener("click", e => {
+      const b = e.target.closest("[data-tw]"); if (!b || calm) return;
+      for (let i = 0; i < 9; i++) { const n = document.createElement("i"); n.className = "bean";
+        const a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 50;
+        n.style.left = e.clientX + "px"; n.style.top = e.clientY + "px";
+        n.style.setProperty("--x", Math.cos(a) * r + "px"); n.style.setProperty("--y", Math.sin(a) * r - 20 + "px"); n.style.setProperty("--r", (Math.random() * 360 | 0) + "deg");
+        document.body.appendChild(n); setTimeout(() => n.remove(), 950); }
+    }, true);
+  })();
 })();

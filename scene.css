@@ -1,0 +1,52 @@
+/* Brew Guide coffee scenes */
+.scene{display:block;width:100%;height:auto;overflow:visible}
+.sc-steam path{fill:none;stroke:#b9a48d;stroke-width:3;stroke-linecap:round;opacity:0;stroke-dasharray:60;stroke-dashoffset:60}
+.motion .sc-steam path{animation:scSteam 3.6s ease-in-out infinite}
+.motion .sc-steam path:nth-child(2){animation-delay:1.2s}.motion .sc-steam path:nth-child(3){animation-delay:2.4s}
+@keyframes scSteam{0%{opacity:0;stroke-dashoffset:60;transform:translateY(6px)}30%{opacity:.7}100%{opacity:0;stroke-dashoffset:0;transform:translateY(-10px)}}
+.sc-kettle{transition:transform .6s cubic-bezier(.3,.7,.3,1)}
+.is-pour .sc-kettle{transform:rotate(22deg)}
+.sc-stream{opacity:0;stroke-dasharray:6 7;transition:opacity .3s}
+.is-pour .sc-stream{opacity:1;animation:scFlow .5s linear infinite}
+@keyframes scFlow{to{stroke-dashoffset:-13}}
+.sc-shower line{stroke:#8fc9c6;stroke-width:3;stroke-linecap:round;stroke-dasharray:5 7;opacity:0;transition:opacity .3s}
+.is-pour .sc-shower line{opacity:1;animation:scFlow .45s linear infinite}
+.sc-shots line{stroke:#6b3f24;stroke-width:3.5;stroke-linecap:round;opacity:0;stroke-dasharray:8 4;transition:opacity .3s}
+.is-pour .sc-shots line{opacity:1;animation:scFlow .4s linear infinite}
+.sc-drips circle{opacity:0}
+.is-drip .sc-drips circle{animation:scDrip 1s ease-in infinite}
+@keyframes scDrip{0%{opacity:0;transform:translateY(0)}15%{opacity:1}90%{opacity:1}100%{opacity:0;transform:translateY(var(--d))}}
+.sc-bed{transition:transform .8s ease;transform-box:fill-box;transform-origin:50% 100%}
+.is-bloom .sc-bed{transform:scaleY(1.5)}
+.sc-cup,.sc-water,.sc-crema,.sc-crust{transition:y .25s linear,height .25s linear,opacity .4s}
+.sc-plunger{transition:transform .25s linear}
+.is-pour .sc-led{animation:scBlink 1s ease-in-out infinite}
+@keyframes scBlink{50%{opacity:.3}}
+.is-pour .sc-needle{transform:rotate(55deg);transform-box:view-box;transform-origin:96px 44px;transition:transform .6s}
+.sc-needle{transition:transform .6s;transform-origin:96px 44px}
+
+/* hero scene */
+.ph-scene{max-width:300px;margin:4px auto 6px}
+@media(max-width:560px){.ph-scene{max-width:180px;margin-top:0}}
+
+/* brew along */
+.ba{background:var(--bg);border-radius:16px;padding:16px 18px 14px;margin:6px 0 20px;display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:10px 22px;align-items:center}
+.ba-scene{grid-row:span 2}
+.ba-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ba-top b{font-size:15px}
+.ba-now{font-size:22px;font-weight:700;letter-spacing:-.01em;color:var(--ink);min-height:1.3em}
+.ba-now span{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.ba-bar{position:relative;display:flex;gap:2px;height:10px;border-radius:980px;overflow:hidden;margin-top:12px}
+.ba-bar i{flex:0 0 auto;background:#e2d3bf}
+.ba-bar i.bloom{background:var(--gold)}.ba-bar i.pulse{background:var(--turq)}.ba-bar i.steep{background:#8a5a3c}.ba-bar i.wait{background:#d8c7b0}
+.ba-fill{position:absolute;left:0;top:0;bottom:0;background:rgba(255,250,243,.55);right:0;transform-origin:right;pointer-events:none}
+.ba-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-top:6px}
+@media(max-width:560px){.ba{grid-template-columns:1fr;padding:14px 14px 12px}.ba-scene{grid-row:auto;max-width:230px;margin:0 auto;width:100%}}
+
+/* small touches */
+.res-head h2{position:relative}
+.bean{position:fixed;width:9px;height:12px;border-radius:50%;background:#6b3f24;pointer-events:none;z-index:60;animation:beanFly .9s cubic-bezier(.2,.6,.4,1) forwards}
+.bean::after{content:"";position:absolute;left:4px;top:1px;bottom:1px;width:1px;background:#3a2a20;border-radius:1px;transform:rotate(8deg)}
+@keyframes beanFly{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+.motion .fade{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.motion .fade.in{opacity:1;transform:none}
