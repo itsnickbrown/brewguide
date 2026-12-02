@@ -840,7 +840,7 @@ if (typeof document !== "undefined") (function () {
     else if (kind === "espresso") { st.drip = g.l === "Pre-infuse"; st.pour = g.l === "Shot"; st.cup = g.l === "Shot" ? lp : 0; }
     return { st, g };
   }
-  let btRaf = 0, btSeen = false;
+  let btRaf = 0, btSeen = false, lastDose = 0, doseSeen = false;
   function btSet(frac) {
     if (!BA || !$("bt")) return; frac = Math.max(0, Math.min(1, frac));
     const { st, g } = baState(frac); BrewScene.set($("baScene"), st);
@@ -860,6 +860,8 @@ if (typeof document !== "undefined") (function () {
       <p class="fam">Building toward <b>${esc(FAMILIES[R.fam].name.toLowerCase())}</b>. ${esc(R.why)}</p></div>
       <button class="btn" type="button" id="share">Copy link</button></div>`;
     html += timelineHTML(R);
+    const doseRow = (R.rows || []).find(x => x[0] === "Coffee" || x[0] === "Dose"), dose = doseRow ? parseFloat(doseRow[1]) : 0;
+    if (dose && window.BrewScene) html += `<div class="dose"><canvas id="doseCv" aria-hidden="true"></canvas><div><span>Weigh out</span><b>${dose} g</b><span>of whole beans</span></div></div>`;
     html += R.sections ? R.sections.map(x => `<h3 class="rt-h">${esc(x.title)}</h3>` + table(x.rows)).join("") : table(R.rows);
     if (R.grind) {
       const gr = R.grind;
@@ -886,6 +888,9 @@ if (typeof document !== "undefined") (function () {
     html += `<h3>If it's off, change one thing</h3><table class="fix"><tr><th>Tastes</th><th>Likely cause</th><th>Next brew</th></tr>${R.fixes.map(f => `<tr><td>${esc(f[0])}</td><td>${esc(f[1])}</td><td>${esc(f[2])}</td></tr>`).join("")}</table>`;
     html += `<p class="fine">Grind numbers are starting points from each maker's guide. Burrs and calibration vary between units, so taste and adjust.</p>`;
     $("result").innerHTML = html;
+    if ($("doseCv")) { const cv = $("doseCv"), d = parseFloat($("result").querySelector(".dose b").textContent), same = d === lastDose; lastDose = d;
+      if (!doseSeen && "IntersectionObserver" in window) { const io2 = new IntersectionObserver(en => { if (en[0].isIntersecting) { doseSeen = true; io2.disconnect(); BrewScene.beans(cv, d); } }, { threshold: .5 }); io2.observe(cv); }
+      else BrewScene.beans(cv, d, same); }
     if (!btSeen && $("bt") && "IntersectionObserver" in window) { const io = new IntersectionObserver(en => { if (en[0].isIntersecting) { btSeen = true; io.disconnect(); btPlay(); } }, { threshold: .6 }); io.observe($("bt")); }
 
     // gear suggestions that fit the situation
@@ -968,7 +973,7 @@ if (typeof document !== "undefined") (function () {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!calm) document.documentElement.classList.add("motion");
     const hs = $("phScene");
-    if (hs && window.BrewScene) { const k = sceneKind(); hs.innerHTML = BrewScene.svg(k); BrewScene.loop(hs, k); }
+    if (hs && window.BrewScene) { const k = sceneKind(); hs.classList.add("ph-stage"); hs.innerHTML = BrewScene.paper() + `<div class="ph-art">${BrewScene.svg(k)}</div>`; BrewScene.loop(hs, k); BrewScene.parallax(hs); }
     if (!calm && "IntersectionObserver" in window) {
       const io = new IntersectionObserver(en => en.forEach(x => { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }), { rootMargin: "0px 0px -6% 0px" });
       document.querySelectorAll(".tool, .faq details, .pages a, .fb").forEach(el => { el.classList.add("fade"); io.observe(el); });

@@ -111,6 +111,59 @@
     const w = sv.querySelector(".sc-water"); if (w) lerpY(w, st.water || 0);
     const p = sv.querySelector(".sc-plunger"); if (p) p.setAttribute("transform", `translate(0 ${(+p.dataset.dy) * (st.plunge || 0)})`);
   }
+
+  // Paper cutout landscape for the page header.
+  function paper() {
+    const sh = 'filter="url(#pc)"';
+    return `<svg class="paper" viewBox="0 0 800 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs><filter id="pc" x="-5%" y="-20%" width="110%" height="140%"><feDropShadow dx="0" dy="-2" stdDeviation="2.5" flood-color="#3a2a20" flood-opacity=".18"/></filter></defs>
+      <circle class="pl" data-k=".05" cx="640" cy="112" r="30" fill="${C.gold}" ${sh}/>
+      <g class="pl" data-k=".08"><path d="M0 128 60 112 92 112 104 96 168 96 180 112 300 116 360 100 384 84 440 84 456 100 540 108 620 92 660 92 676 108 800 112 800 200 0 200z" fill="#c9b79c" ${sh}/></g>
+      <g class="pl" data-k=".14"><path d="M0 150c60-14 110-22 180-14s130 18 210 6 150-30 230-20 130 18 180 12v66H0z" fill="#8aa08a" ${sh}/></g>
+      <g class="pl" data-k=".22"><path d="M0 172c80-10 150-4 230-12s150-22 240-10 160 20 330 6v44H0z" fill="${C.accent}" ${sh}/>
+        <path d="M120 168v-22M120 156h-8v-8M120 152h8v-10" stroke="#5c7a5c" stroke-width="5" stroke-linecap="round" fill="none"/>
+        <path d="M690 172v-26M690 158h-9v-9M690 154h9v-12" stroke="#5c7a5c" stroke-width="5" stroke-linecap="round" fill="none"/></g>
+      <path d="M0 190c120-6 260-2 400-6s280-8 400-2v18H0z" style="fill:var(--bg)" ${sh}/>
+    </svg>`;
+  }
+  function parallax(root) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const layers = [...root.querySelectorAll(".pl")]; let ticking = false;
+    const go = () => { ticking = false; const y = Math.min(window.scrollY, 600); layers.forEach(l => l.style.transform = `translateY(${(y * +l.dataset.k).toFixed(1)}px)`); };
+    addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(go); } }, { passive: true });
+  }
+  // Beans that drop into a dosing cup and settle. n = grams, capped.
+  function beans(cv, n, instant) {
+    const ctx = cv.getContext("2d"), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const r = 5.2, cx = W / 2, cw = Math.min(110, W * .62), L = cx - cw / 2 + 6, R = cx + cw / 2 - 6, floor = H - 12;
+    n = Math.max(6, Math.min(40, Math.round(n)));
+    const B = Array.from({ length: n }, (_, i) => ({ x: L + r + Math.random() * (R - L - 2 * r), y: -20 - i * 14 - Math.random() * 10, vx: 0, vy: 0, a: Math.random() * 6.3 }));
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; let frames = 0;
+    function cup() {
+      ctx.fillStyle = "#e2d3bf"; ctx.beginPath(); ctx.ellipse(cx, floor + 8, cw / 2 + 14, 5, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#8f8579"; ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(L - 6, floor - 52); ctx.lineTo(L - 2, floor + 2); ctx.quadraticCurveTo(L, floor + 4, L + 6, floor + 4); ctx.lineTo(R - 6, floor + 4); ctx.quadraticCurveTo(R, floor + 4, R + 2, floor + 2); ctx.lineTo(R + 6, floor - 52); ctx.stroke();
+    }
+    function bean(b) {
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = "#6b3f24"; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.05, r * .78, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#3a2a20"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-r * .8, 0); ctx.quadraticCurveTo(0, r * .35, r * .8, 0); ctx.stroke(); ctx.restore();
+    }
+    function step() {
+      for (const b of B) { b.vy += .45; b.x += b.vx; b.y += b.vy; b.vx *= .98; b.a += b.vx * .05; }
+      for (let it = 0; it < 4; it++) {
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+          const a = B[i], c = B[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || .01, m = 2 * r - d;
+          if (m > 0) { const ux = dx / d, uy = dy / d; a.x -= ux * m / 2; a.y -= uy * m / 2; c.x += ux * m / 2; c.y += uy * m / 2;
+            const rv = (c.vx - a.vx) * ux + (c.vy - a.vy) * uy; if (rv < 0) { const k = rv * .6; a.vx += ux * k; a.vy += uy * k; c.vx -= ux * k; c.vy -= uy * k; } }
+        }
+        for (const b of B) { if (b.y > floor - r) { b.y = floor - r; b.vy *= -.25; b.vx *= .8; } if (b.x < L + r) { b.x = L + r; b.vx *= -.4; } if (b.x > R - r) { b.x = R - r; b.vx *= -.4; } }
+      }
+    }
+    function draw() { ctx.clearRect(0, 0, W, H); cup(); B.forEach(bean); }
+    if (calm || instant) { for (let i = 0; i < 400; i++) step(); draw(); return; }
+    cancelAnimationFrame(cv._raf);
+    (function f() { step(); draw(); if (++frames < 360 && cv.isConnected) cv._raf = requestAnimationFrame(f); })();
+  }
   // A looping demo for the page header.
   const LOOPS = {
     pour: [[0, { pour: 1, bloom: 1, water: .3 }], [1.6, { water: .2, drip: 1, bloom: 1 }], [2.6, { pour: 1, water: .9, drip: 1 }], [5, { water: .4, drip: 1 }], [7.5, { water: 0, drip: 0 }]],
@@ -137,5 +190,5 @@
       requestAnimationFrame(f);
     })(t0);
   }
-  window.BrewScene = { svg, set, loop };
+  window.BrewScene = { svg, set, loop, paper, parallax, beans };
 })();
