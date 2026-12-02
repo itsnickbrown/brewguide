@@ -117,7 +117,10 @@
     const sh = 'filter="url(#pc)"';
     return `<svg class="paper" viewBox="0 0 800 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><filter id="pc" x="-5%" y="-20%" width="110%" height="140%"><feDropShadow dx="0" dy="-2" stdDeviation="2.5" flood-color="#3a2a20" flood-opacity=".18"/></filter></defs>
-      <circle class="pl" data-k=".05" cx="640" cy="112" r="30" fill="${C.gold}" ${sh}/>
+      <g class="pl" data-k=".05"><circle class="sun" cx="640" cy="96" r="28" fill="${C.gold}" ${sh}/></g>
+      <g class="cloud c1"><path d="M0 0h70a14 14 0 0 0-14-14 18 18 0 0 0-32-6 12 12 0 0 0-24 8z" fill="#fffaf3" ${sh} transform="translate(130 74)"/></g>
+      <g class="cloud c2"><path d="M0 0h54a11 11 0 0 0-11-11 14 14 0 0 0-25-5 10 10 0 0 0-18 6z" fill="#fffaf3" ${sh} transform="translate(470 62)"/></g>
+      <path class="bird" d="M0 0q6-6 12 0q6-6 12 0" fill="none" stroke="${C.ink}" stroke-width="2.2" stroke-linecap="round"/>
       <g class="pl" data-k=".08"><path d="M0 128 60 112 92 112 104 96 168 96 180 112 300 116 360 100 384 84 440 84 456 100 540 108 620 92 660 92 676 108 800 112 800 200 0 200z" fill="#c9b79c" ${sh}/></g>
       <g class="pl" data-k=".14"><path d="M0 150c60-14 110-22 180-14s130 18 210 6 150-30 230-20 130 18 180 12v66H0z" fill="#8aa08a" ${sh}/></g>
       <g class="pl" data-k=".22"><path d="M0 172c80-10 150-4 230-12s150-22 240-10 160 20 330 6v44H0z" fill="${C.accent}" ${sh}/>
@@ -190,5 +193,9 @@
       requestAnimationFrame(f);
     })(t0);
   }
-  window.BrewScene = { svg, set, loop, paper, parallax, beans };
+
+  // Calm header: brewer at rest, steam rising, landscape moving slowly.
+  const IDLE = { pour: { cup: .55, water: .12 }, aiden: { cup: .55 }, frenchpress: { cup: 1, plunge: 1 }, aeropress: { cup: .9, plunge: 1, water: 0 }, espresso: { cup: 1 } };
+  function idle(el, kind) { set(el, IDLE[kind] || IDLE.pour); }
+  window.BrewScene = { svg, set, loop, idle, paper, parallax, beans };
 })();

@@ -973,7 +973,7 @@ if (typeof document !== "undefined") (function () {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!calm) document.documentElement.classList.add("motion");
     const hs = $("phScene");
-    if (hs && window.BrewScene) { const k = sceneKind(); hs.classList.add("ph-stage"); hs.innerHTML = BrewScene.paper() + `<div class="ph-art">${BrewScene.svg(k)}</div>`; BrewScene.loop(hs, k); BrewScene.parallax(hs); }
+    if (hs && window.BrewScene) { const k = sceneKind(); hs.classList.add("ph-stage"); hs.innerHTML = BrewScene.paper() + `<div class="ph-art">${BrewScene.svg(k)}</div>`; BrewScene.idle(hs, k); BrewScene.parallax(hs); }
     if (!calm && "IntersectionObserver" in window) {
       const io = new IntersectionObserver(en => en.forEach(x => { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }), { rootMargin: "0px 0px -6% 0px" });
       document.querySelectorAll(".tool, .faq details, .pages a, .fb").forEach(el => { el.classList.add("fade"); io.observe(el); });
