@@ -140,3 +140,7 @@ ol.steps2 li.done{opacity:.5}
 .g-ic{width:40px;height:40px;padding:8px;border-radius:12px;background:var(--card);fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:4px}
 .gear .g:nth-child(3n+2) .g-ic{stroke:var(--turq)}.gear .g:nth-child(3n) .g-ic{stroke:var(--chile)}
 .bt-b[style*="background:hsl"]{color:#fff}
+
+.notetype{margin-top:10px}
+.notetype input{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;width:100%;color:var(--ink);box-sizing:border-box}
+.notetype .hint{margin:6px 0 0}

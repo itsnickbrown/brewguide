@@ -24,23 +24,48 @@ const FAMILIES = {
   roasty:  { name: "Roasty and dark", eg: "smoke, tobacco, bittersweet, roasted nut" },
 };
 
+/* Tasting notes as they appear on bags, mapped to a flavor family. */
+const NOTE_WORDS = {
+  floral: ["jasmine","bergamot","black tea","green tea","tea","earl grey","lemongrass","rose","hibiscus","lavender","orange blossom","honeysuckle","chamomile","elderflower","floral","lemon verbena","white tea","oolong","violet","lilac","coffee blossom","herbal","ginger"],
+  citrus: ["lemon","lime","grapefruit","orange","mandarin","tangerine","clementine","green apple","apple","citrus","yuzu","kumquat","blood orange","pear","grape","white grape","lemonade","key lime","meyer lemon","currant","red currant","black currant","rhubarb"],
+  stone: ["peach","apricot","nectarine","cherry","plum","red apple","stone fruit","melon","honeydew","cantaloupe","fig","date","persimmon","quince","honey","cane sugar","panela","sugar cane","sweet"],
+  berry: ["blueberry","strawberry","raspberry","blackberry","cranberry","berry","wine","red wine","winey","boozy","rum","whiskey","tropical","mango","pineapple","passion fruit","passionfruit","papaya","guava","lychee","banana","coconut","kiwi","watermelon","dragon fruit","jam","fermented","cinnamon","pomegranate","acai","grape soda","bubblegum"],
+  choc: ["chocolate","milk chocolate","cocoa","cacao","almond","hazelnut","walnut","pecan","peanut","nut","nutty","caramel","toffee","brown sugar","turbinado sugar","demerara sugar","turbinado","demerara","muscovado","maple","butterscotch","vanilla","marzipan","nougat","graham cracker","biscuit","praline","fudge","dulce de leche","malt","brioche","sugar"],
+  heavy: ["molasses","dark chocolate","baker's chocolate","fig jam","cedar","earthy","earth","spice","clove","nutmeg","tobacco leaf","leather","licorice","black pepper","pepper","syrup","syrupy","date syrup","raisin","prune","dried fruit","cardamom","mushroom","forest floor"],
+  roasty: ["smoke","smoky","tobacco","bittersweet","roasted nut","dark roast","charred","toast","toasty","burnt sugar","espresso","bold","roasty"],
+};
+const NOTE_INDEX = Object.entries(NOTE_WORDS).flatMap(([f, ws]) => ws.map(w => [w, f])).sort((a, b) => b[0].length - a[0].length);
+/* Match free-typed bag notes to families, in the order they appear. */
+function matchNotes(text) {
+  let t = " " + String(text || "").toLowerCase().replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ") + " ";
+  const hits = [];
+  for (const [w, f] of NOTE_INDEX) {
+    const re = new RegExp(" " + w.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&") + "s? ");
+    const m = t.match(re);
+    if (m) { hits.push({ w, f, at: m.index }); t = t.slice(0, m.index) + " " + "_".repeat(m[0].length - 2) + " " + t.slice(m.index + m[0].length); }
+  }
+  hits.sort((a, b) => a.at - b.at);
+  const left = t.replace(/_+/g, " ").split(" ").filter(x => x.length > 2 && !["and","with","the","notes","note","of","like","hints","hint","finish","sweet"].includes(x));
+  return { hits, left };
+}
+
 const ORIGINS = {
-  ethiopia:   { name: "Ethiopia", regions: ["Yirgacheffe","Sidama","Guji","Limu","Harrar"], washed: "floral", procs: ["washed","natural","honey","anaerobic"] },
-  kenya:      { name: "Kenya", regions: ["Nyeri","Kirinyaga","Embu","Murang'a"], washed: "citrus", procs: ["washed","natural"] },
-  colombia:   { name: "Colombia", regions: ["Huila","Nariño","Cauca","Tolima","Antioquia"], washed: "stone", procs: ["washed","natural","honey","anaerobic"] },
-  brazil:     { name: "Brazil", regions: ["Cerrado Mineiro","Sul de Minas","Mogiana"], washed: "choc", natural: "choc", procs: ["natural","pulped natural","washed"] },
-  guatemala:  { name: "Guatemala", regions: ["Antigua","Huehuetenango","Atitlán"], washed: "choc", procs: ["washed","natural","honey"] },
-  costarica:  { name: "Costa Rica", regions: ["Tarrazú","West Valley","Central Valley"], washed: "stone", procs: ["washed","honey","natural","anaerobic"] },
+  ethiopia:   { name: "Ethiopia", regions: ["Yirgacheffe","Gedeb","Kochere","Sidama","Bensa","Guji","West Arsi","Limu","Jimma","Kaffa","Bench Sheko","Harrar"], washed: "floral", procs: ["washed","natural","honey","anaerobic"] },
+  kenya:      { name: "Kenya", regions: ["Nyeri","Kirinyaga","Embu","Murang'a","Kiambu","Meru","Machakos"], washed: "citrus", procs: ["washed","natural"] },
+  colombia:   { name: "Colombia", regions: ["Huila","Nariño","Cauca","Tolima","Antioquia","Santander","Quindío","Risaralda","Caldas","Valle del Cauca"], washed: "stone", procs: ["washed","natural","honey","anaerobic"] },
+  brazil:     { name: "Brazil", regions: ["Cerrado Mineiro","Sul de Minas","Mogiana","Matas de Minas","Chapada Diamantina","Espírito Santo"], washed: "choc", natural: "choc", procs: ["natural","pulped natural","washed"] },
+  guatemala:  { name: "Guatemala", regions: ["Antigua","Huehuetenango","Atitlán","Acatenango","Cobán","Fraijanes","Nuevo Oriente"], washed: "choc", procs: ["washed","natural","honey"] },
+  costarica:  { name: "Costa Rica", regions: ["Tarrazú","West Valley","Central Valley","Tres Ríos","Brunca","Orosi"], washed: "stone", procs: ["washed","honey","natural","anaerobic"] },
   panama:     { name: "Panama", regions: ["Boquete","Volcán"], washed: "stone", procs: ["washed","natural","honey","anaerobic"] },
-  honduras:   { name: "Honduras", regions: ["Marcala","Santa Bárbara","Copán"], washed: "choc", procs: ["washed","natural","honey"] },
-  elsalvador: { name: "El Salvador", regions: ["Santa Ana","Apaneca"], washed: "choc", procs: ["washed","natural","honey"] },
+  honduras:   { name: "Honduras", regions: ["Marcala","Santa Bárbara","Copán","Comayagua","Ocotepeque","Opalaca","El Paraíso"], washed: "choc", procs: ["washed","natural","honey"] },
+  elsalvador: { name: "El Salvador", regions: ["Santa Ana","Apaneca","Chalatenango","Alotepec-Metapán"], washed: "choc", procs: ["washed","natural","honey"] },
   nicaragua:  { name: "Nicaragua", regions: ["Jinotega","Nueva Segovia"], washed: "choc", procs: ["washed","natural","honey"] },
-  mexico:     { name: "Mexico", regions: ["Chiapas","Oaxaca","Veracruz"], washed: "choc", procs: ["washed","natural"] },
-  peru:       { name: "Peru", regions: ["Cajamarca","Cusco","Amazonas"], washed: "choc", procs: ["washed","natural"] },
+  mexico:     { name: "Mexico", regions: ["Chiapas","Oaxaca","Veracruz","Puebla"], washed: "choc", procs: ["washed","natural"] },
+  peru:       { name: "Peru", regions: ["Cajamarca","Cusco","Amazonas","San Martín","Junín","Puno"], washed: "choc", procs: ["washed","natural"] },
   bolivia:    { name: "Bolivia", regions: ["Caranavi","Samaipata"], washed: "stone", procs: ["washed","natural"] },
   ecuador:    { name: "Ecuador", regions: ["Loja","Pichincha"], washed: "stone", procs: ["washed","natural","honey"] },
-  rwanda:     { name: "Rwanda", regions: ["Nyamasheke","Huye"], washed: "stone", procs: ["washed","natural"] },
-  burundi:    { name: "Burundi", regions: ["Kayanza","Ngozi"], washed: "stone", procs: ["washed","natural"] },
+  rwanda:     { name: "Rwanda", regions: ["Nyamasheke","Huye","Gakenke","Rutsiro","Nyaruguru"], washed: "stone", procs: ["washed","natural"] },
+  burundi:    { name: "Burundi", regions: ["Kayanza","Ngozi","Kirundo","Mwaro","Muramvya"], washed: "stone", procs: ["washed","natural"] },
   tanzania:   { name: "Tanzania", regions: ["Kilimanjaro","Mbeya"], washed: "citrus", procs: ["washed","natural"] },
   uganda:     { name: "Uganda", regions: ["Mt. Elgon","Rwenzori"], washed: "choc", procs: ["washed","natural"] },
   sumatra:    { name: "Indonesia (Sumatra)", regions: ["Aceh Gayo","Lintong"], washed: "heavy", procs: ["wet-hulled","washed","natural"] },
@@ -52,7 +77,7 @@ const ORIGINS = {
 
 const VARIETALS = {
   "": "Not sure / not listed",
-  heirloom: "Ethiopian landrace (heirloom, 74110)",
+  heirloom: "Ethiopian heirloom (landrace)",
   gesha: "Gesha (Geisha)",
   sl28: "SL28 / SL34",
   ruiru: "Ruiru 11 / Batian",
@@ -76,29 +101,43 @@ const VARIETALS = {
   ateng: "Ateng / Tim Tim",
   arusha: "Arusha",
   yemenia: "Yemenia (Udaini, Jaadi)",
+  jarc: "JARC selections (74110, 74112, 74158)",
+  landrace: "Kurume, Wolisho or Dega (local landraces)",
+  wushwush: "Wush Wush",
+  k7: "K7",
+  catimor: "Catimor, Sarchimor or Marsellesa",
+  java: "Java",
+  laurina: "Laurina (Bourbon Pointu)",
+  eugenioides: "Eugenioides",
+  chiroso: "Chiroso",
+  jackson: "Jackson or Mibirizi",
+  lempira: "Lempira or IHCAFE 90",
+  arara: "Arara, Topázio or Catucaí",
+  yellowbourbon: "Yellow Bourbon",
+  orangebourbon: "Orange or Pink Bourbon",
 };
 
 /* Varietals you'll actually see on bags from each origin. */
 const ORIGIN_VARS = {
-  ethiopia: ["heirloom","gesha"],
-  kenya: ["sl28","ruiru"],
-  colombia: ["castillo","caturra","pinkbourbon","gesha","typica","tabi","sidra"],
-  brazil: ["catuai","mundonovo","bourbon"],
-  guatemala: ["bourbon","caturra","catuai","typica","pacamara","gesha"],
-  costarica: ["caturra","catuai","villasarchi","gesha"],
-  panama: ["gesha","catuai","caturra","typica","pacamara"],
-  honduras: ["catuai","caturra","parainema","bourbon","pacas","gesha"],
-  elsalvador: ["bourbon","pacas","pacamara","gesha"],
-  nicaragua: ["caturra","catuai","maragogype","pacamara","gesha"],
-  mexico: ["typica","bourbon","caturra","catuai"],
-  peru: ["typica","caturra","bourbon","gesha"],
-  bolivia: ["caturra","typica","gesha"],
-  ecuador: ["typica","sidra","caturra","gesha"],
-  rwanda: ["bourbon"],
-  burundi: ["bourbon"],
+  ethiopia: ["heirloom","jarc","landrace","wushwush","gesha"],
+  kenya: ["sl28","ruiru","k7"],
+  colombia: ["castillo","caturra","pinkbourbon","gesha","typica","tabi","sidra","chiroso","wushwush","java","laurina","eugenioides"],
+  brazil: ["catuai","mundonovo","bourbon","yellowbourbon","arara","catimor"],
+  guatemala: ["bourbon","caturra","catuai","typica","pacamara","gesha","catimor"],
+  costarica: ["caturra","catuai","villasarchi","gesha","catimor","laurina"],
+  panama: ["gesha","catuai","caturra","typica","pacamara","laurina","eugenioides"],
+  honduras: ["catuai","caturra","parainema","bourbon","pacas","gesha","lempira","catimor"],
+  elsalvador: ["bourbon","pacas","pacamara","gesha","orangebourbon"],
+  nicaragua: ["caturra","catuai","maragogype","pacamara","gesha","java","catimor"],
+  mexico: ["typica","bourbon","caturra","catuai","catimor","gesha"],
+  peru: ["typica","caturra","bourbon","gesha","catimor","pacamara"],
+  bolivia: ["caturra","typica","gesha","java"],
+  ecuador: ["typica","sidra","caturra","gesha","catimor"],
+  rwanda: ["bourbon","jackson"],
+  burundi: ["bourbon","jackson"],
   tanzania: ["bourbon","kent","sl28"],
   uganda: ["sl14","sl28"],
-  sumatra: ["ateng","typica"],
+  sumatra: ["ateng","typica","catimor"],
   png: ["typica","bourbon","arusha"],
   yemen: ["yemenia"],
   india: ["s795","kent"],
@@ -117,7 +156,7 @@ function familyFor(s) {
   let fam;
   let why;
   if (s.notes && s.notes.length) { fam = s.notes[0]; why = `You picked ${FAMILIES[fam].name.toLowerCase()} notes from the bag.`; }
-  else if (s.varietal === "gesha") { fam = "floral"; why = "Gesha is known for florals, so the recipe protects them."; }
+  else if (["gesha","wushwush","laurina","eugenioides"].includes(s.varietal)) { fam = "floral"; why = "Gesha is known for florals, so the recipe protects them."; }
   else if ((s.varietal === "sl28" || s.varietal === "ruiru") && s.process === "washed") { fam = "citrus"; why = "Washed SL28 lots and their Kenyan descendants tend toward bright, juicy acidity."; }
   else if (s.process === "natural" || s.process === "anaerobic") { fam = o.natural || "berry"; why = `${PROC_NAME[s.process]} coffees from ${o.name} usually lean ${FAMILIES[fam].name.toLowerCase()}.`; }
   else if (s.process === "honey" || s.process === "pulped natural") { fam = o.washed === "choc" || o.washed === "heavy" ? "choc" : "stone"; why = `${PROC_NAME[s.process]} coffees keep more sweetness, so the recipe builds for a full, sweet middle.`; }
@@ -720,7 +759,7 @@ function gearLink(id) {
 const BEANS_LINK = () => LINKS.trade || "https://www.drinktrade.com/";
 
 /* ---------------- export for tests ---------------- */
-if (typeof module !== "undefined") module.exports = { ORIGINS, GRINDERS, FAMILIES, familyFor, grindFor, aidenRecipe, pourRecipe, pressRecipe, espRecipe, gearLink, fmtSetting, DIAL, PRESS_BREWERS, POUR_STYLES };
+if (typeof module !== "undefined") module.exports = { matchNotes, NOTE_WORDS, ORIGINS, GRINDERS, FAMILIES, familyFor, grindFor, aidenRecipe, pourRecipe, pressRecipe, espRecipe, gearLink, fmtSetting, DIAL, PRESS_BREWERS, POUR_STYLES };
 
 /* ---------------- page ---------------- */
 if (typeof document !== "undefined") (function () {
@@ -755,6 +794,20 @@ if (typeof document !== "undefined") (function () {
     $("grinder").innerHTML = gs.map(([k, g]) => opt(k, g.name, s.grinder)).join("");
     document.querySelectorAll("[data-roast]").forEach(b => b.classList.toggle("on", b.dataset.roast === s.roast));
     $("notes").innerHTML = Object.entries(FAMILIES).map(([k, f]) => `<button type="button" class="chip${s.notes.includes(k) ? " on" : ""}" data-note="${k}" title="${esc(f.eg)}">${esc(f.name)}</button>`).join("");
+    if (!$("noteText")) {
+      const box = document.createElement("div"); box.className = "notetype";
+      box.innerHTML = `<input id="noteText" type="text" autocomplete="off" placeholder="Or type the notes, e.g. lemongrass, black tea, turbinado" aria-label="Type the tasting notes from the bag"><p class="hint" id="noteMatch"></p>`;
+      $("notes").after(box);
+      $("noteText").addEventListener("input", e => {
+        const { hits, left } = matchNotes(e.target.value);
+        const fams = [...new Set(hits.map(h => h.f))].slice(0, 2);
+        s.notes = fams;
+        const shown = hits.map(h => `${esc(h.w)} → ${esc(FAMILIES[h.f].name.toLowerCase())}`).join("; ");
+        $("noteMatch").innerHTML = e.target.value.trim() ? (shown ? `Matched: ${shown}.` : "No match yet.") + (left.length ? ` Not recognized: ${esc(left.join(", "))}. Pick the closest group above.` : "") : "";
+        document.querySelectorAll("[data-note]").forEach(b => b.classList.toggle("on", s.notes.includes(b.dataset.note)));
+        render();
+      });
+    }
     if ($("size")) $("size").value = s.size;
     if ($("dripper")) $("dripper").value = s.dripper;
     if ($("cups")) $("cups").value = s.cups;
