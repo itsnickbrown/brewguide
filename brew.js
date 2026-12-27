@@ -781,8 +781,8 @@ if (typeof document !== "undefined") (function () {
     $("origin").innerHTML = Object.entries(ORIGINS).map(([k, o]) => opt(k, o.name, s.origin)).join("");
     const o = ORIGINS[s.origin];
     if (!o.procs.includes(s.process)) s.process = o.procs[0];
-    $("region").innerHTML = opt("", o.regions.length ? "Any region" : "Not needed", s.region) + o.regions.map(r => opt(r, r, s.region)).join("");
-    $("region").disabled = !o.regions.length;
+    if ($("regionList")) $("regionList").innerHTML = o.regions.map(r => `<option value="${esc(r)}"></option>`).join("");
+    if (document.activeElement !== $("region")) $("region").value = s.region;
     $("process").innerHTML = o.procs.map(p => opt(p, PROC_NAME[p], s.process)).join("");
     const vs = ORIGIN_VARS[s.origin] || [];
     if (s.varietal && !vs.includes(s.varietal)) s.varietal = "";
@@ -990,7 +990,7 @@ if (typeof document !== "undefined") (function () {
 
   document.addEventListener("change", e => {
     const id = e.target.id; if (!(id in DEF)) return;
-    s[id] = e.target.value;
+    s[id] = id === "region" ? e.target.value.replace(/[<>"]/g, "").trim().slice(0, 40) : e.target.value;
     if (["origin", "region", "process", "varietal", "age", "brewer", "style", "dripper"].includes(id)) s.tw = "";
     if (id === "origin") { s.region = ""; s.process = ORIGINS[s.origin].procs[0]; }
     fillSelects(); render();
